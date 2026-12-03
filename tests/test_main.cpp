@@ -121,6 +121,25 @@ static void test_engine() {
     CHECK(found_filler);
 }
 
+static void test_root_file_extension_filter() {
+    TempTree t;
+    t.write("single.txt", "needle in text file\\n");
+    t.write("single.md", "needle in markdown file\\n");
+
+    tf::Engine e;
+    tf::Options o;
+    o.pattern = "needle";
+    o.extensions = {".TXT"};
+
+    o.root = (t.root / "single.txt").string();
+    CHECK(run_hits(e, o).size() == 1u);
+    CHECK(e.stats().files_scanned == 1u);
+
+    o.root = (t.root / "single.md").string();
+    CHECK(run_hits(e, o).empty());
+    CHECK(e.stats().files_scanned == 0u);
+}
+
 static void test_cancel() {
     TempTree t;
     for (int i = 0; i < 300; ++i) t.write("sub/f" + std::to_string(i) + ".txt", std::string(200000, 'a') + "\nneedle\n");
@@ -160,6 +179,7 @@ static void test_capi() {
 int main() {
     test_thread_pool();
     test_engine();
+    test_root_file_extension_filter();
     test_cancel();
     test_capi();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
