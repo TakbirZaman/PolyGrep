@@ -203,8 +203,11 @@ void Engine::run(const Options& opt, MatchCallback on_match) {
     {
         ThreadPool pool(n_threads, static_cast<std::size_t>(n_threads) * 32);  // declared last -> joined first
         if (fs::is_regular_file(root, ec)) {
-            pool.submit([&, root] { scan_file(root); });
-        } else {
+            // Match directory traversal: a single-file root must obey extension filters too.
+            if (ext_allowed(root, exts)) {
+                pool.submit([&, root] { scan_file(root); });
+            }
+        } else if (fs::is_directory(root, ec)) {
             fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
             while (!ec && it != end && !cancel_.load(std::memory_order_relaxed)) {
                 std::error_code ec2;
@@ -213,6 +216,8 @@ void Engine::run(const Options& opt, MatchCallback on_match) {
                 }
                 it.increment(ec);
             }
+        } else {
+            throw std::runtime_error("path is not a regular file or directory: " + opt.root);
         }
         pool.wait_idle();
     }
